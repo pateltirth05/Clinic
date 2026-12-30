@@ -1,0 +1,19 @@
+{
+  "dependencies": {
+    "@hookform/resolvers": "^7.1.0",
+    "@tanstack/react-query": "^5.109.0",
+    "axios": "^1.23.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "date-fns": "^4.4.0",
+    "lucide-react": "^1.96.0",
+    "react-hook-form": "^7.94.0",
+    "react-router-dom": "^7.18.8",
+    "recharts": "^3.11.3",
+    "socket.io-client": "^4.8.4",
+    "sonner": "^2.0.8",
+    "tailwind-merge": "^3.7.3",
+    "tw-animate-css": "^1.5.0",
+    "zod": "^4.6.7"
+  }
+}
