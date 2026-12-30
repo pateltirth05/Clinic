@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, PackagePlus, Plus, Search } from "lucide-react";
 import { api, getErrorMessage } from "@/lib/api";
@@ -20,6 +20,8 @@ function oneYearLater() {
 export default function InventoryPage() {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
+  const [stockFilter, setStockFilter] = useState("all");
+  const [sortBy, setSortBy] = useState("name");
   const [addMedOpen, setAddMedOpen] = useState(false);
   const [addBatchOpen, setAddBatchOpen] = useState(false);
 
@@ -135,7 +137,19 @@ export default function InventoryPage() {
     onError: (err) => toast.error(getErrorMessage(err)),
   });
 
-  const medicines = medsData?.medicines || [];
+  const medicines = useMemo(() => {
+    let list = (medsData?.medicines || []).filter((m) => {
+      const low = Number(m.available_stock) <= Number(m.reorder_level);
+      if (stockFilter === "low") return low;
+      if (stockFilter === "in_stock") return !low;
+      return true;
+    });
+    return [...list].sort((a, b) => {
+      if (sortBy === "stock_asc") return Number(a.available_stock) - Number(b.available_stock);
+      if (sortBy === "price_desc") return Number(b.selling_price) - Number(a.selling_price);
+      return (a.name || "").localeCompare(b.name || "");
+    });
+  }, [medsData?.medicines, stockFilter, sortBy]);
   const batches = batchesData?.batches || [];
   const movements = movData?.movements || [];
   const suppliers = supData?.suppliers || [];
@@ -199,9 +213,21 @@ export default function InventoryPage() {
         </TabsList>
 
         <TabsContent value="catalogue" className="mt-4 space-y-3">
-          <div className="relative max-w-sm">
-            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
-            <Input placeholder="Search medicines..." value={search} onChange={(e) => setSearch(e.target.value)} className="h-9 pl-8 text-xs bg-white" />
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white p-3">
+            <div className="relative flex-1 min-w-[200px] max-w-sm">
+              <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
+              <Input placeholder="Search medicines..." value={search} onChange={(e) => setSearch(e.target.value)} className="h-8 pl-8 text-xs" />
+            </div>
+            <select value={stockFilter} onChange={(e) => setStockFilter(e.target.value)} className="h-8 rounded-md border border-slate-200 bg-white px-2.5 text-xs">
+              <option value="all">All Stock Levels</option>
+              <option value="low">Low Stock Only</option>
+              <option value="in_stock">In Stock Only</option>
+            </select>
+            <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="h-8 rounded-md border border-slate-200 bg-white px-2.5 text-xs">
+              <option value="name">Sort: Name A–Z</option>
+              <option value="stock_asc">Sort: Lowest Stock First</option>
+              <option value="price_desc">Sort: Highest Price</option>
+            </select>
           </div>
           <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
             <table className="w-full text-left text-xs">

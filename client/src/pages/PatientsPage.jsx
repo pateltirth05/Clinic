@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Plus, Search, Users } from "lucide-react";
 import { api, getErrorMessage } from "@/lib/api";
@@ -15,6 +15,8 @@ import { toast } from "sonner";
 export default function PatientsPage() {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
+  const [genderFilter, setGenderFilter] = useState("all");
+  const [sortBy, setSortBy] = useState("newest");
   const [addOpen, setAddOpen] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
   const [form, setForm] = useState({
@@ -50,7 +52,17 @@ export default function PatientsPage() {
     onError: (err) => toast.error(getErrorMessage(err)),
   });
 
-  const patients = data?.patients || [];
+  const patients = useMemo(() => {
+    let list = (data?.patients || []).filter((p) => {
+      if (genderFilter !== "all" && (p.gender || "").toLowerCase() !== genderFilter.toLowerCase()) return false;
+      return true;
+    });
+    return [...list].sort((a, b) => {
+      if (sortBy === "name") return (a.full_name || "").localeCompare(b.full_name || "");
+      if (sortBy === "visits") return Number(b.visit_count || 0) - Number(a.visit_count || 0);
+      return new Date(b.created_at) - new Date(a.created_at);
+    });
+  }, [data?.patients, genderFilter, sortBy]);
 
   return (
     <div className="space-y-5">
@@ -64,8 +76,8 @@ export default function PatientsPage() {
         }
       />
 
-      <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-3">
-        <div className="relative flex-1 max-w-sm">
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white p-3">
+        <div className="relative min-w-[200px] flex-1 max-w-sm">
           <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
           <Input
             placeholder="Search by patient name or mobile number..."
@@ -74,6 +86,17 @@ export default function PatientsPage() {
             className="h-8 pl-8 text-xs"
           />
         </div>
+        <select value={genderFilter} onChange={(e) => setGenderFilter(e.target.value)} className="h-8 rounded-md border border-slate-200 bg-white px-2.5 text-xs">
+          <option value="all">All Genders</option>
+          <option value="Male">Male</option>
+          <option value="Female">Female</option>
+          <option value="Other">Other</option>
+        </select>
+        <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="h-8 rounded-md border border-slate-200 bg-white px-2.5 text-xs">
+          <option value="newest">Sort: Newest</option>
+          <option value="name">Sort: Name A–Z</option>
+          <option value="visits">Sort: Most Visits</option>
+        </select>
         <span className="ml-auto text-xs text-slate-500 tabular-nums">{patients.length} patients</span>
       </div>
 

@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, FileUp, FlaskConical, Sparkles, TestTube } from "lucide-react";
+import { CheckCircle2, FileUp, FlaskConical, Search, Sparkles, TestTube } from "lucide-react";
 import { api, getErrorMessage } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { formatCurrency, formatDateTime } from "@/lib/format";
@@ -19,6 +19,11 @@ export default function LaboratoryPage() {
   const [reportItem, setReportItem] = useState(null);
   const [summary, setSummary] = useState("");
   const [paramLine, setParamLine] = useState("Hemoglobin|13.2|g/dL|12.0-16.0|normal");
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [sortBy, setSortBy] = useState("newest");
+  const [testSearch, setTestSearch] = useState("");
+  const [testCat, setTestCat] = useState("all");
 
   const { data: ordersData } = useQuery({
     queryKey: ["lab-orders"],
@@ -81,8 +86,34 @@ export default function LaboratoryPage() {
     });
   };
 
-  const orders = ordersData?.orders || [];
-  const tests = testsData?.tests || [];
+  const orders = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    let list = (ordersData?.orders || []).filter((lo) => {
+      if (statusFilter !== "all" && lo.status !== statusFilter) return false;
+      if (!q) return true;
+      const inTests = (lo.items || []).some((it) => it.test_name?.toLowerCase().includes(q));
+      return lo.patient_name?.toLowerCase().includes(q) || lo.doctor_name?.toLowerCase().includes(q) || inTests;
+    });
+    return [...list].sort((a, b) =>
+      sortBy === "oldest"
+        ? new Date(a.ordered_at) - new Date(b.ordered_at)
+        : new Date(b.ordered_at) - new Date(a.ordered_at)
+    );
+  }, [ordersData?.orders, search, statusFilter, sortBy]);
+
+  const testCategories = useMemo(
+    () => Array.from(new Set((testsData?.tests || []).map((t) => t.category).filter(Boolean))).sort(),
+    [testsData?.tests]
+  );
+
+  const tests = useMemo(() => {
+    const q = testSearch.trim().toLowerCase();
+    return (testsData?.tests || []).filter((t) => {
+      if (testCat !== "all" && t.category !== testCat) return false;
+      if (!q) return true;
+      return t.name?.toLowerCase().includes(q) || t.category?.toLowerCase().includes(q);
+    });
+  }, [testsData?.tests, testSearch, testCat]);
 
   return (
     <div className="space-y-5">
@@ -98,6 +129,23 @@ export default function LaboratoryPage() {
         </TabsList>
 
         <TabsContent value="orders" className="mt-4 space-y-4">
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white p-3">
+            <div className="relative min-w-[200px] flex-1 max-w-sm">
+              <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
+              <Input placeholder="Search patient, doctor, or test..." value={search} onChange={(e) => setSearch(e.target.value)} className="h-8 pl-8 text-xs" />
+            </div>
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="h-8 rounded-md border border-slate-200 bg-white px-2.5 text-xs">
+              <option value="all">All Statuses</option>
+              <option value="ordered">Ordered</option>
+              <option value="sample_collected">Sample Collected</option>
+              <option value="processing">Processing</option>
+              <option value="completed">Completed</option>
+            </select>
+            <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="h-8 rounded-md border border-slate-200 bg-white px-2.5 text-xs">
+              <option value="newest">Sort: Newest</option>
+              <option value="oldest">Sort: Oldest</option>
+            </select>
+          </div>
           {orders.map((lo) => (
             <div key={lo.id} className="rounded-lg border border-slate-200 bg-white overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-slate-50/70 px-4 py-3">
@@ -157,7 +205,17 @@ export default function LaboratoryPage() {
           ))}
         </TabsContent>
 
-        <TabsContent value="catalogue" className="mt-4">
+        <TabsContent value="catalogue" className="mt-4 space-y-3">
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white p-3">
+            <div className="relative min-w-[200px] flex-1 max-w-sm">
+              <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
+              <Input placeholder="Search test name..." value={testSearch} onChange={(e) => setTestSearch(e.target.value)} className="h-8 pl-8 text-xs" />
+            </div>
+            <select value={testCat} onChange={(e) => setTestCat(e.target.value)} className="h-8 rounded-md border border-slate-200 bg-white px-2.5 text-xs">
+              <option value="all">All Categories</option>
+              {testCategories.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </div>
           <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
             <table className="w-full text-left text-xs">
               <thead className="border-b bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">

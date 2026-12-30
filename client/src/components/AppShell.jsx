@@ -130,9 +130,11 @@ export default function AppShell() {
       {/* Brand Header */}
       <div className={cn("flex h-15 items-center border-b border-slate-200 px-4", collapsed ? "justify-center" : "justify-between")}>
         <Link to="/app/dashboard" className="flex items-center gap-2.5 overflow-hidden">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-700 text-white shadow-xs">
-            <Activity className="h-4.5 w-4.5" />
-          </div>
+          <img
+            src="https://bundals.com/assets/img/plush/ind-medical.webp?v=3"
+            alt="Clinic Bundal logo"
+            className="h-8 w-8 shrink-0 rounded-lg object-contain bg-white border border-slate-200 p-0.5 shadow-xs"
+          />
           {!collapsed && (
             <div className="leading-tight truncate">
               <div className="text-[14px] font-semibold tracking-tight text-slate-900">Clinic Bundal</div>

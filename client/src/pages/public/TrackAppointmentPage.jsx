@@ -21,9 +21,11 @@ export default function TrackAppointmentPage() {
       <div className="mx-auto max-w-xl">
         <div className="mb-6 flex items-center justify-between">
           <Link to="/" className="inline-flex items-center gap-2 text-sm font-semibold text-slate-900">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-700 text-white">
-              <Activity className="h-4 w-4" />
-            </div>
+            <img
+              src="https://bundals.com/assets/img/plush/ind-medical.webp?v=3"
+              alt="Clinic Bundal logo"
+              className="h-8 w-8 rounded-lg object-contain bg-white border border-slate-200 p-0.5"
+            />
             Clinic Bundal
           </Link>
           <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>

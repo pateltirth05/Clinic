@@ -11,6 +11,18 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
   const dayStart = `${today}T00:00:00+05:30`;
   const dayEnd = `${today}T23:59:59+05:30`;
 
+  const tomorrowDate = new Date();
+  tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+  const tomorrowParts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(tomorrowDate);
+  const tomorrowISO = `${tomorrowParts.find((p) => p.type === "year")?.value}-${tomorrowParts.find((p) => p.type === "month")?.value}-${tomorrowParts.find((p) => p.type === "day")?.value}`;
+  const tmrStart = `${tomorrowISO}T00:00:00+05:30`;
+  const tmrEnd = `${tomorrowISO}T23:59:59+05:30`;
+
   const [
     patientsRes,
     todayApptsRes,
@@ -28,6 +40,8 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
     pharmacyTodayRes,
     lowStockListRes,
     expiringListRes,
+    doctorStatsRes,
+    doctorUpcomingRes,
   ] = await Promise.all([
     query(`SELECT COUNT(*)::int AS total FROM patients WHERE clinic_id = $1`, [clinicId]),
     query(
@@ -163,6 +177,32 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
        ORDER BY mb.expiry_date ASC LIMIT 6`,
       [clinicId]
     ),
+    doctorScope
+      ? query(
+          `SELECT
+             (SELECT COUNT(*)::int FROM appointments WHERE doctor_id = $1 AND starts_at >= $2::timestamptz AND starts_at <= $3::timestamptz AND status != 'cancelled') AS tomorrow_count,
+             (SELECT COUNT(*)::int FROM consultations WHERE doctor_id = $1 AND status = 'completed') AS total_consultations,
+             (SELECT COUNT(DISTINCT patient_id)::int FROM appointments WHERE doctor_id = $1) AS unique_patients,
+             (SELECT COUNT(*)::int FROM prescriptions WHERE doctor_id = $1) AS total_prescriptions,
+             (SELECT COUNT(*)::int FROM lab_reports lr JOIN lab_order_items loi ON loi.id = lr.lab_order_item_id JOIN lab_orders lo ON lo.id = loi.lab_order_id WHERE lo.doctor_id = $1 AND lr.status = 'pending_review') AS pending_lab_reviews,
+             (SELECT COALESCE(SUM(i.total_amount), 0)::numeric FROM invoices i JOIN consultations c ON c.id = i.consultation_id WHERE c.doctor_id = $1 AND i.invoice_type = 'consultation' AND i.status != 'cancelled') AS total_billed,
+             (SELECT COALESCE(SUM(pm.amount), 0)::numeric FROM payments pm JOIN invoices i ON i.id = pm.invoice_id JOIN consultations c ON c.id = i.consultation_id WHERE c.doctor_id = $1 AND i.invoice_type = 'consultation' AND pm.status = 'completed') AS total_collected`,
+          [doctorScope, tmrStart, tmrEnd]
+        )
+      : Promise.resolve({ rows: [null] }),
+    doctorScope
+      ? query(
+          `SELECT a.id, a.starts_at, a.status, a.reason, a.appointment_type, p.full_name AS patient_name, p.phone AS patient_phone
+           FROM appointments a
+           JOIN patients p ON p.id = a.patient_id
+           WHERE a.doctor_id = $1
+             AND a.starts_at >= $2::timestamptz
+             AND a.status IN ('booked', 'confirmed', 'checked_in', 'in_consultation')
+           ORDER BY a.starts_at ASC
+           LIMIT 6`,
+          [doctorScope, dayStart]
+        )
+      : Promise.resolve({ rows: [] }),
   ]);
 
   const revMap = {
@@ -208,6 +248,18 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
       },
       lowStockItems: lowStockListRes.rows,
       expiringBatches: expiringListRes.rows,
+      doctorStats: doctorStatsRes.rows[0]
+        ? {
+            tomorrowCount: doctorStatsRes.rows[0].tomorrow_count || 0,
+            totalConsultations: doctorStatsRes.rows[0].total_consultations || 0,
+            uniquePatients: doctorStatsRes.rows[0].unique_patients || 0,
+            totalPrescriptions: doctorStatsRes.rows[0].total_prescriptions || 0,
+            pendingLabReviews: doctorStatsRes.rows[0].pending_lab_reviews || 0,
+            billed: Number(doctorStatsRes.rows[0].total_billed || 0),
+            collected: Number(doctorStatsRes.rows[0].total_collected || 0),
+            upcomingAppointments: doctorUpcomingRes.rows,
+          }
+        : null,
       recentActivity: recentAuditRes.rows,
       charts: {
         statusDistribution: statusDistRes.rows,

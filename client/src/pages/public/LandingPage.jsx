@@ -100,9 +100,11 @@ export default function LandingPage() {
       <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-700 text-white">
-              <Activity className="h-5 w-5" />
-            </div>
+            <img
+              src="https://bundals.com/assets/img/plush/ind-medical.webp?v=3"
+              alt="Clinic Bundal logo"
+              className="h-9 w-9 rounded-lg object-contain bg-white border border-slate-200 p-0.5"
+            />
             <div>
               <div className="text-[15px] font-semibold tracking-tight text-slate-900">
                 {clinic?.name || "Clinic Bundal"}
@@ -161,7 +163,7 @@ export default function LandingPage() {
                 <Clock className="h-4 w-4 text-teal-700" /> Live Queue Tracking
               </div>
               <div className="flex items-center gap-1.5">
-                <MapPin className="h-4 w-4 text-teal-700" /> {clinic?.city || "Bengaluru"}, India
+                <MapPin className="h-4 w-4 text-teal-700" /> {clinic?.city || "Ahmedabad"}, India
               </div>
             </div>
           </div>
@@ -278,8 +280,12 @@ export default function LandingPage() {
       <footer className="border-t border-slate-200 bg-white py-8">
         <div className="mx-auto flex max-w-6xl flex-col sm:flex-row items-center justify-between gap-4 px-4 sm:px-6 text-xs text-slate-500">
           <div className="flex items-center gap-2 font-medium text-slate-700">
-            <Activity className="h-4 w-4 text-teal-700" />
-            {clinic?.name || "Clinic Bundal"} — {clinic?.address || "42 Indiranagar 100 Feet Road, Bengaluru"}
+            <img
+              src="https://bundals.com/assets/img/plush/ind-medical.webp?v=3"
+              alt="Clinic Bundal logo"
+              className="h-6 w-6 rounded object-contain bg-white border border-slate-200 p-0.5"
+            />
+            {clinic?.name || "Clinic Bundal"} — {clinic?.address || "SG Highway, Prahlad Nagar, Ahmedabad"}
           </div>
           <div className="flex items-center gap-4">
             <span className="flex items-center gap-1">

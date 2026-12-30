@@ -54,9 +54,11 @@ export default function LoginPage() {
           <div className="hidden md:flex md:col-span-2 flex-col justify-between bg-slate-900 p-8 text-white">
             <div>
               <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-600">
-                  <Activity className="h-5 w-5 text-white" />
-                </div>
+                <img
+                  src="https://bundals.com/assets/img/plush/ind-medical.webp?v=3"
+                  alt="Clinic Bundal logo"
+                  className="h-10 w-10 rounded-lg object-contain bg-white p-0.5 shadow-xs"
+                />
                 <div>
                   <div className="text-[15px] font-semibold tracking-tight">Clinic Bundal</div>
                   <div className="text-[11px] text-slate-400">Healthcare ERP</div>

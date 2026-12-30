@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { PackageCheck, Plus, Trash2 } from "lucide-react";
+import { PackageCheck, Plus, Search, Trash2 } from "lucide-react";
 import { api, getErrorMessage } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
 import { PageHeader, SectionCard, StatusPill } from "@/components/ui-helpers";
@@ -14,6 +14,9 @@ export default function PurchasesPage() {
   const queryClient = useQueryClient();
   const [poOpen, setPoOpen] = useState(false);
   const [supOpen, setSupOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [sortBy, setSortBy] = useState("newest");
 
   const [poForm, setPoForm] = useState({
     supplier_id: "",
@@ -79,7 +82,19 @@ export default function PurchasesPage() {
     onError: (err) => toast.error(getErrorMessage(err)),
   });
 
-  const purchaseOrders = poData?.purchaseOrders || [];
+  const purchaseOrders = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    let list = (poData?.purchaseOrders || []).filter((po) => {
+      if (statusFilter !== "all" && po.status !== statusFilter) return false;
+      if (!q) return true;
+      const inItems = (po.items || []).some((i) => i.medicine_name?.toLowerCase().includes(q));
+      return po.order_number?.toLowerCase().includes(q) || po.supplier_name?.toLowerCase().includes(q) || inItems;
+    });
+    return [...list].sort((a, b) => {
+      if (sortBy === "amount_desc") return Number(b.total_amount) - Number(a.total_amount);
+      return new Date(b.created_at) - new Date(a.created_at);
+    });
+  }, [poData?.purchaseOrders, search, statusFilter, sortBy]);
   const suppliers = supData?.suppliers || [];
   const medicines = medsData?.medicines || [];
 
@@ -112,7 +127,27 @@ export default function PurchasesPage() {
         }
       />
 
-      <SectionCard title="Purchase Orders">
+      <SectionCard
+        title="Purchase Orders"
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search className="absolute left-2 top-2 h-3.5 w-3.5 text-slate-400" />
+              <Input placeholder="Search PO # or supplier..." value={search} onChange={(e) => setSearch(e.target.value)} className="h-7 w-44 pl-7 text-xs" />
+            </div>
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="h-7 rounded-md border border-slate-200 bg-white px-2 text-xs">
+              <option value="all">All Statuses</option>
+              <option value="ordered">Ordered</option>
+              <option value="received">Received</option>
+              <option value="draft">Draft</option>
+            </select>
+            <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="h-7 rounded-md border border-slate-200 bg-white px-2 text-xs">
+              <option value="newest">Sort: Newest</option>
+              <option value="amount_desc">Sort: Highest Total</option>
+            </select>
+          </div>
+        }
+      >
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="border-b bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">

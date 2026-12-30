@@ -284,6 +284,121 @@ export default function DashboardPage() {
             </div>
           </div>
         </>
+      ) : role === "doctor" ? (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <KpiCard
+              label="My Appointments Today"
+              value={todayAppts.total || 0}
+              subtext={`${todayAppts.completed || 0} completed · ${todayAppts.upcoming || 0} upcoming`}
+              icon={CalendarDays}
+              accent="teal"
+            />
+            <KpiCard
+              label="Waiting in My Queue"
+              value={q.waiting || 0}
+              subtext={`${q.called || 0} called · ${q.in_consultation || 0} consulting`}
+              icon={Clock}
+              accent="amber"
+            />
+            <KpiCard
+              label="Completed Today"
+              value={todayAppts.completed || 0}
+              subtext={`${q.skipped || 0} skipped patients`}
+              icon={CheckCircle2}
+              accent="emerald"
+            />
+            <KpiCard
+              label="Tomorrow's Appointments"
+              value={stats.doctorStats?.tomorrowCount || 0}
+              subtext="Scheduled for tomorrow"
+              icon={CalendarDays}
+              accent="sky"
+            />
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <KpiCard
+              label="Total Consultations"
+              value={stats.doctorStats?.totalConsultations || 0}
+              subtext={`${stats.doctorStats?.uniquePatients || 0} unique patients seen`}
+              icon={Stethoscope}
+              accent="slate"
+            />
+            <KpiCard
+              label="Prescriptions Issued"
+              value={stats.doctorStats?.totalPrescriptions || 0}
+              subtext="Sent to clinic pharmacy"
+              icon={ClipboardList}
+              accent="teal"
+            />
+            <KpiCard
+              label="Pending Lab Reviews"
+              value={stats.doctorStats?.pendingLabReviews || 0}
+              subtext="Reports awaiting your review"
+              icon={FlaskConical}
+              accent={stats.doctorStats?.pendingLabReviews > 0 ? "rose" : "emerald"}
+            />
+            <KpiCard
+              label="Consultation Revenue"
+              value={formatCurrency(stats.doctorStats?.collected)}
+              subtext={`Billed ${formatCurrency(stats.doctorStats?.billed)}`}
+              icon={Receipt}
+              accent="emerald"
+            />
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-12">
+            <SectionCard
+              title="My Upcoming Appointments"
+              description="Next scheduled & checked-in visits"
+              className="lg:col-span-8"
+              actions={
+                <Link to="/app/consultations" className="text-xs font-medium text-teal-700 hover:underline flex items-center gap-1">
+                  Open Consultations <ArrowRight className="h-3 w-3" />
+                </Link>
+              }
+            >
+              <div className="divide-y divide-slate-100">
+                {(stats.doctorStats?.upcomingAppointments || []).map((a) => (
+                  <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs">
+                    <div>
+                      <div className="font-semibold text-slate-900">{a.patient_name}</div>
+                      <div className="text-[11px] text-slate-500">
+                        {formatDateTime(a.starts_at)} · {a.reason || "General consultation"}
+                      </div>
+                    </div>
+                    <StatusPill status={a.status} className="text-[10px]" />
+                  </div>
+                ))}
+                {(stats.doctorStats?.upcomingAppointments || []).length === 0 && (
+                  <div className="p-5 text-center text-xs text-slate-400">No upcoming appointments scheduled.</div>
+                )}
+              </div>
+            </SectionCard>
+
+            <div className="lg:col-span-4 rounded-lg border border-slate-200 bg-white p-4 flex flex-col justify-between">
+              <div>
+                <div className="text-[13px] font-semibold text-slate-900">Quick Actions</div>
+                <p className="text-[11px] text-slate-500 mt-0.5">Jump straight into clinical work</p>
+                <div className="mt-4 flex flex-col gap-2">
+                  <Link to="/app/consultations" className="rounded-md border border-teal-200 bg-teal-50/70 px-3 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-100 flex items-center justify-between">
+                    Start Consultation <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                  <Link to="/app/queue" className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 flex items-center justify-between">
+                    View My Live Queue <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                  <Link to="/app/laboratory" className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 flex items-center justify-between">
+                    Review Lab Reports <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                  <Link to="/app/prescriptions" className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 flex items-center justify-between">
+                    Past Prescriptions <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <KpiCard

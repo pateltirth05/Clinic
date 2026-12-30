@@ -1,13 +1,12 @@
-import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, MessageCircle, PackageCheck, Pill } from "lucide-react";
-import { api, getErrorMessage } from "@/lib/api";
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { MessageCircle, PackageCheck, Pill, Search } from "lucide-react";
+import { api } from "@/lib/api";
 import { buildPrescriptionWhatsAppLink, formatDateTime } from "@/lib/format";
 import { PageHeader, StatusPill } from "@/components/ui-helpers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { toast } from "sonner";
+import { DispenseDialog } from "@/components/DispenseDialog";
 
 const COLS = [
   { id: "pending", label: "New Prescription", accent: "border-t-amber-500" },
@@ -16,56 +15,59 @@ const COLS = [
 ];
 
 export default function PharmacyPage() {
-  const queryClient = useQueryClient();
   const [selectedRx, setSelectedRx] = useState(null);
-  const [dispenseQtys, setDispenseQtys] = useState({});
+  const [search, setSearch] = useState("");
+  const [doctorFilter, setDoctorFilter] = useState("all");
 
   const { data, isLoading } = useQuery({
     queryKey: ["prescriptions"],
     queryFn: async () => (await api.get("/prescriptions")).data,
   });
 
-  const dispenseMutation = useMutation({
-    mutationFn: (payload) => api.post("/pharmacy/dispense", payload),
-    onSuccess: (res) => {
-      queryClient.invalidateQueries({ queryKey: ["prescriptions"] });
-      queryClient.invalidateQueries({ queryKey: ["medicines"] });
-      queryClient.invalidateQueries({ queryKey: ["batches"] });
-      queryClient.invalidateQueries({ queryKey: ["movements"] });
-      queryClient.invalidateQueries({ queryKey: ["invoices"] });
-      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-      setSelectedRx(null);
-      toast.success(`Dispensed! Pharmacy invoice ${res.data.invoice.invoice_number} created (unpaid).`);
-    },
-    onError: (err) => toast.error(getErrorMessage(err)),
-  });
+  const doctorNames = useMemo(() => {
+    const set = new Set((data?.prescriptions || []).map((p) => p.doctor_name).filter(Boolean));
+    return Array.from(set).sort();
+  }, [data?.prescriptions]);
 
-  const openDispense = (rx) => {
-    const initial = {};
-    for (const it of rx.items || []) {
-      const rem = Math.max(0, it.quantity_prescribed - it.quantity_dispensed);
-      initial[it.id] = Math.min(rem, it.available_stock || 0);
-    }
-    setDispenseQtys(initial);
-    setSelectedRx(rx);
-  };
-
-  const handleConfirmDispense = () => {
-    const items = Object.entries(dispenseQtys).map(([prescription_item_id, quantity]) => ({
-      prescription_item_id,
-      quantity: Number(quantity) || 0,
-    }));
-    dispenseMutation.mutate({ prescription_id: selectedRx.id, items });
-  };
-
-  const prescriptions = data?.prescriptions || [];
+  const prescriptions = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return (data?.prescriptions || []).filter((p) => {
+      if (doctorFilter !== "all" && p.doctor_name !== doctorFilter) return false;
+      if (!q) return true;
+      const inMeds = (p.items || []).some((it) => it.medicine_name?.toLowerCase().includes(q));
+      return p.patient_name?.toLowerCase().includes(q) || p.doctor_name?.toLowerCase().includes(q) || inMeds;
+    });
+  }, [data?.prescriptions, search, doctorFilter]);
 
   return (
     <div className="space-y-5">
       <PageHeader
         title="Pharmacy Orders"
-        description="FEFO batch-aware prescription dispensing — automatically deducts earliest-expiry stock and creates an unpaid pharmacy invoice"
+        description="Dispense prescriptions directly from the earliest-expiring available batch with full dosage instructions"
       />
+
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white p-3">
+        <div className="relative min-w-[200px] flex-1 max-w-sm">
+          <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
+          <Input
+            placeholder="Search patient, doctor, or medicine..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="h-8 pl-8 text-xs"
+          />
+        </div>
+        <select
+          value={doctorFilter}
+          onChange={(e) => setDoctorFilter(e.target.value)}
+          className="h-8 rounded-md border border-slate-200 bg-white px-2.5 text-xs"
+        >
+          <option value="all">All Doctors</option>
+          {doctorNames.map((name) => (
+            <option key={name} value={name}>{name}</option>
+          ))}
+        </select>
+        <span className="ml-auto text-xs text-slate-500 tabular-nums">{prescriptions.length} orders</span>
+      </div>
 
       {isLoading ? (
         <div className="grid gap-4 md:grid-cols-3">
@@ -93,11 +95,16 @@ export default function PharmacyPage() {
                         </div>
                         <StatusPill status={rx.status} className="text-[10px]" />
                       </div>
-                      <div className="space-y-1 text-[11px] text-slate-600 bg-slate-50 rounded p-2">
+                      <div className="space-y-1.5 text-[11px] text-slate-600 bg-slate-50 rounded p-2">
                         {(rx.items || []).map((it) => (
-                          <div key={it.id} className="flex justify-between gap-2">
-                            <span className="truncate">• {it.medicine_name} {it.strength}</span>
-                            <span className="font-mono shrink-0">{it.quantity_dispensed}/{it.quantity_prescribed}</span>
+                          <div key={it.id} className="space-y-0.5">
+                            <div className="flex justify-between gap-2">
+                              <span className="truncate font-medium text-slate-800">• {it.medicine_name} {it.strength}</span>
+                              <span className="font-mono shrink-0">{it.quantity_dispensed}/{it.quantity_prescribed}</span>
+                            </div>
+                            <div className="pl-2.5 text-[10px] font-mono text-teal-800">
+                              {it.morning}-{it.afternoon}-{it.night} · {it.duration_days}d · {it.instructions || "As directed"}
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -114,7 +121,7 @@ export default function PharmacyPage() {
                             <MessageCircle className="h-3 w-3" /> WA
                           </a>
                           {col.id !== "dispensed" && (
-                            <Button size="sm" className="h-7 px-2.5 text-[11px] bg-teal-700 hover:bg-teal-800 text-white" onClick={() => openDispense(rx)}>
+                            <Button size="sm" className="h-7 px-2.5 text-[11px] bg-teal-700 hover:bg-teal-800 text-white" onClick={() => setSelectedRx(rx)}>
                               <PackageCheck className="mr-1 h-3 w-3" /> Dispense
                             </Button>
                           )}
@@ -135,50 +142,7 @@ export default function PharmacyPage() {
         </div>
       )}
 
-      {/* FEFO Dispensing Dialog */}
-      <Dialog open={Boolean(selectedRx)} onOpenChange={(o) => !o && setSelectedRx(null)}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Dispense Prescription (FEFO)</DialogTitle>
-            <DialogDescription>
-              {selectedRx?.patient_name} · Stock is automatically deducted from the earliest-expiring available batch.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-2.5 py-2">
-            {(selectedRx?.items || []).map((it) => {
-              const remaining = Math.max(0, it.quantity_prescribed - it.quantity_dispensed);
-              return (
-                <div key={it.id} className="rounded-lg border border-slate-200 p-3 flex items-center justify-between gap-3 text-xs">
-                  <div>
-                    <div className="font-semibold text-slate-900">{it.medicine_name} {it.strength}</div>
-                    <div className="text-[11px] text-slate-500">
-                      Remaining: {remaining} · Available unexpired stock: <span className={it.available_stock >= remaining ? "text-emerald-700 font-semibold" : "text-rose-600 font-semibold"}>{it.available_stock}</span>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[11px] text-slate-400">Qty:</span>
-                    <Input
-                      type="number"
-                      min="0"
-                      max={Math.min(remaining, it.available_stock || 0)}
-                      value={dispenseQtys[it.id] ?? 0}
-                      onChange={(e) => setDispenseQtys({ ...dispenseQtys, [it.id]: e.target.value })}
-                      className="h-8 w-16 text-xs text-center tabular-nums"
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button variant="outline" onClick={() => setSelectedRx(null)}>Cancel</Button>
-            <Button onClick={handleConfirmDispense} disabled={dispenseMutation.isPending} className="bg-teal-700 hover:bg-teal-800 text-white">
-              <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
-              {dispenseMutation.isPending ? "Dispensing..." : "Confirm Dispense & Create Invoice"}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <DispenseDialog prescription={selectedRx} onClose={() => setSelectedRx(null)} />
     </div>
   );
 }

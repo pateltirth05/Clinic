@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, CreditCard, FlaskConical, MessageCircle, Pill, Plus, Receipt, Stethoscope } from "lucide-react";
+import { CheckCircle2, CreditCard, FlaskConical, MessageCircle, Pill, Plus, Printer, Receipt, Search, Stethoscope } from "lucide-react";
 import { api, getErrorMessage } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { formatCurrency, formatDateTime, statusLabel } from "@/lib/format";
+import { printInvoice } from "@/lib/print";
 import { KpiCard, PageHeader, StatusPill } from "@/components/ui-helpers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -49,6 +50,9 @@ export default function BillingPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [typeFilter, setTypeFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [search, setSearch] = useState("");
+  const [sortBy, setSortBy] = useState("newest");
   const [payInv, setPayInv] = useState(null);
   const [paySuccess, setPaySuccess] = useState(null);
   const [payForm, setPayForm] = useState({ amount: "", payment_method: "upi", transaction_reference: "" });
@@ -107,14 +111,33 @@ export default function BillingPage() {
     onError: (err) => toast.error(getErrorMessage(err)),
   });
 
-  const invoices = invData?.invoices || [];
+  const invoices = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    let list = (invData?.invoices || []).filter((inv) => {
+      if (statusFilter !== "all" && inv.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        inv.invoice_number?.toLowerCase().includes(q) ||
+        inv.patient_name?.toLowerCase().includes(q) ||
+        inv.patient_phone?.toLowerCase().includes(q)
+      );
+    });
+    list = [...list].sort((a, b) => {
+      if (sortBy === "amount_desc") return Number(b.total_amount) - Number(a.total_amount);
+      if (sortBy === "balance_desc") return Number(b.balance) - Number(a.balance);
+      if (sortBy === "oldest") return new Date(a.issued_at) - new Date(b.issued_at);
+      return new Date(b.issued_at) - new Date(a.issued_at);
+    });
+    return list;
+  }, [invData?.invoices, search, statusFilter, sortBy]);
   const summary = summaryData?.summary;
   const expenses = expData?.expenses || [];
 
-  const scopedBilled = invoices.reduce((s, i) => s + Number(i.total_amount || 0), 0);
-  const scopedCollected = invoices.reduce((s, i) => s + Number(i.paid_amount || 0), 0);
-  const scopedBalance = invoices.reduce((s, i) => s + Number(i.balance || 0), 0);
-  const scopedUnpaidCount = invoices.filter((i) => i.balance > 0).length;
+  const allScoped = invData?.invoices || [];
+  const scopedBilled = allScoped.reduce((s, i) => s + Number(i.total_amount || 0), 0);
+  const scopedCollected = allScoped.reduce((s, i) => s + Number(i.paid_amount || 0), 0);
+  const scopedBalance = allScoped.reduce((s, i) => s + Number(i.balance || 0), 0);
+  const scopedUnpaidCount = allScoped.filter((i) => i.balance > 0).length;
 
   const openPay = (inv) => {
     setPayInv(inv);
@@ -163,21 +186,53 @@ export default function BillingPage() {
         </TabsList>
 
         <TabsContent value="invoices" className="mt-4 space-y-3">
-          {!roleScopeLabel && (
-            <div className="flex flex-wrap gap-1.5">
-              {["all", "consultation", "pharmacy", "lab"].map((t) => (
-                <button
-                  key={t}
-                  onClick={() => setTypeFilter(t)}
-                  className={`rounded-full px-3 py-1 text-xs font-medium border capitalize ${
-                    typeFilter === t ? "bg-teal-700 text-white border-teal-700" : "bg-white text-slate-600 border-slate-200"
-                  }`}
-                >
-                  {t === "all" ? "All Departments" : t}
-                </button>
-              ))}
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white p-3">
+            {!roleScopeLabel && (
+              <div className="flex flex-wrap gap-1">
+                {["all", "consultation", "pharmacy", "lab"].map((t) => (
+                  <button
+                    key={t}
+                    onClick={() => setTypeFilter(t)}
+                    className={`rounded-full px-3 py-1 text-xs font-medium border capitalize ${
+                      typeFilter === t ? "bg-teal-700 text-white border-teal-700" : "bg-white text-slate-600 border-slate-200"
+                    }`}
+                  >
+                    {t === "all" ? "All" : t}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="relative min-w-[200px] flex-1 max-w-xs">
+              <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
+              <Input
+                placeholder="Search invoice #, patient, phone..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="h-8 pl-8 text-xs"
+              />
             </div>
-          )}
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="h-8 rounded-md border border-slate-200 bg-white px-2.5 text-xs"
+            >
+              <option value="all">All Statuses</option>
+              <option value="unpaid">Unpaid</option>
+              <option value="partially_paid">Partially Paid</option>
+              <option value="paid">Paid</option>
+              <option value="refunded">Refunded</option>
+            </select>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              className="h-8 rounded-md border border-slate-200 bg-white px-2.5 text-xs"
+            >
+              <option value="newest">Sort: Newest</option>
+              <option value="oldest">Sort: Oldest</option>
+              <option value="amount_desc">Sort: Highest Total</option>
+              <option value="balance_desc">Sort: Highest Balance</option>
+            </select>
+          </div>
 
           <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
             <table className="w-full text-left text-xs">
@@ -210,6 +265,15 @@ export default function BillingPage() {
                     <td className="px-4 py-3 font-semibold text-rose-700 tabular-nums">{formatCurrency(inv.balance)}</td>
                     <td className="px-4 py-3"><StatusPill status={inv.status} /></td>
                     <td className="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2 text-[11px]"
+                        title="Print / Save invoice as PDF"
+                        onClick={() => printInvoice(inv)}
+                      >
+                        <Printer className="h-3 w-3" />
+                      </Button>
                       {inv.paid_amount > 0 && (
                         <a
                           href={buildWhatsAppLink(inv).url}
@@ -286,6 +350,15 @@ export default function BillingPage() {
                 {paySuccess.text}
               </pre>
               <div className="flex flex-col gap-2 pt-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-9 text-xs"
+                  onClick={() => printInvoice(payInv, Number(payInv?.paid_amount || 0) + Number(payForm.amount || 0))}
+                >
+                  <Printer className="mr-1.5 h-4 w-4" /> Print / Save Receipt PDF
+                </Button>
                 <a
                   href={paySuccess.url}
                   target="_blank"

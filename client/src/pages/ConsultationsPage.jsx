@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, CheckCircle2, ClipboardList, FlaskConical, Pill, Sparkles, Trash2, Zap } from "lucide-react";
+import { AlertCircle, CheckCircle2, ClipboardList, FlaskConical, Mic, Pill, Sparkles, Trash2, Zap } from "lucide-react";
 import { api, getErrorMessage } from "@/lib/api";
 import { addDaysISO, formatDateTime, todayISO } from "@/lib/format";
 import { EmptyState, PageHeader, SectionCard, StatusPill } from "@/components/ui-helpers";
+import { VoiceMicButton } from "@/components/VoiceMicButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -109,6 +110,25 @@ export default function ConsultationsPage() {
   const [rxItems, setRxItems] = useState([]);
   const [medSearch, setMedSearch] = useState("");
   const [selectedLabIds, setSelectedLabIds] = useState([]);
+  const [voiceLang, setVoiceLang] = useState("en-IN");
+  const [voiceDraft, setVoiceDraft] = useState("");
+  const [voiceInterim, setVoiceInterim] = useState("");
+
+  const appendField = (field, text) => {
+    if (!text) return;
+    setForm((prev) => ({
+      ...prev,
+      [field]: prev[field]?.trim() ? `${prev[field].trim()} ${text}` : text,
+    }));
+  };
+
+  const moveDraftTo = (field, label) => {
+    if (!voiceDraft.trim()) return toast.error("Dictate or type a note first.");
+    appendField(field, voiceDraft.trim());
+    setVoiceDraft("");
+    setVoiceInterim("");
+    toast.success(`Added note to ${label} — review before completing.`);
+  };
 
   const { data: consultsData } = useQuery({
     queryKey: ["consultations"],
@@ -365,6 +385,81 @@ export default function ConsultationsPage() {
                 ))}
               </div>
 
+              {/* Voice Typing & Manual Review Scratchpad */}
+              <SectionCard
+                title={
+                  <span className="inline-flex items-center gap-1.5">
+                    <Mic className="h-3.5 w-3.5 text-teal-700" /> Voice Typing & Manual Review Note
+                  </span>
+                }
+                description="Speak or type freely, edit manually to verify, then send to any field before completing"
+                actions={
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      value={voiceLang}
+                      onChange={(e) => setVoiceLang(e.target.value)}
+                      className="h-7 rounded-md border border-slate-200 bg-white px-2 text-[11px] text-slate-700"
+                      title="Dictation language"
+                    >
+                      <option value="en-IN">English (IN)</option>
+                      <option value="en-US">English (US)</option>
+                      <option value="hi-IN">Hindi (IN)</option>
+                    </select>
+                    <VoiceMicButton
+                      lang={voiceLang}
+                      label="Dictate"
+                      onTranscript={(txt) => setVoiceDraft((prev) => (prev.trim() ? `${prev.trim()} ${txt}` : txt))}
+                      onInterim={setVoiceInterim}
+                    />
+                  </div>
+                }
+              >
+                <div className="p-3.5 space-y-2.5">
+                  <Textarea
+                    rows={2}
+                    value={voiceDraft}
+                    onChange={(e) => setVoiceDraft(e.target.value)}
+                    placeholder="Tap 'Dictate' and speak (e.g. 'Mild fever for 3 days, throat pain, advise rest and Paracetamol') or type manually to review..."
+                    className="text-xs bg-slate-50/50"
+                  />
+                  {voiceInterim && (
+                    <div className="text-[11px] italic text-teal-700 px-1">Hearing: {voiceInterim}</div>
+                  )}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[10px] font-medium text-slate-400">Apply to:</span>
+                      {[
+                        { field: "chief_complaint", label: "Complaint" },
+                        { field: "diagnosis", label: "Diagnosis" },
+                        { field: "symptoms", label: "Symptoms" },
+                        { field: "treatment_plan", label: "Treatment Plan" },
+                      ].map((t) => (
+                        <button
+                          key={t.field}
+                          type="button"
+                          onClick={() => moveDraftTo(t.field, t.label)}
+                          className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-700 hover:border-teal-500 hover:bg-teal-50 hover:text-teal-800 cursor-pointer"
+                        >
+                          → {t.label}
+                        </button>
+                      ))}
+                    </div>
+                    {voiceDraft && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setVoiceDraft("");
+                          setVoiceInterim("");
+                        }}
+                        className="text-[10px] font-medium text-slate-400 hover:text-rose-600 cursor-pointer"
+                      >
+                        Clear note
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </SectionCard>
+
               {/* Vitals & Clinical Notes */}
               <SectionCard title="Vitals & Clinical Assessment" description="Vitals are optional — fill only what's needed">
                 <div className="p-4 space-y-4">
@@ -393,12 +488,18 @@ export default function ConsultationsPage() {
 
                   <div className="grid sm:grid-cols-2 gap-3">
                     <div>
-                      <Label className="text-xs">Chief Complaint</Label>
+                      <div className="flex items-center justify-between">
+                        <Label className="text-xs">Chief Complaint</Label>
+                        <VoiceMicButton lang={voiceLang} onTranscript={(t) => appendField("chief_complaint", t)} />
+                      </div>
                       <Input value={form.chief_complaint} onChange={(e) => setForm({ ...form, chief_complaint: e.target.value })} placeholder="e.g. Fever for 2 days" className="mt-1 h-9 text-xs" />
                     </div>
                     <div>
-                      <Label className="text-xs">Diagnosis / Assessment *</Label>
-                      <Input value={form.diagnosis} onChange={(e) => setForm({ ...form, diagnosis: e.target.value })} placeholder="Tap a chip below or type" className="mt-1 h-9 text-xs" />
+                      <div className="flex items-center justify-between">
+                        <Label className="text-xs">Diagnosis / Assessment *</Label>
+                        <VoiceMicButton lang={voiceLang} onTranscript={(t) => appendField("diagnosis", t)} />
+                      </div>
+                      <Input value={form.diagnosis} onChange={(e) => setForm({ ...form, diagnosis: e.target.value })} placeholder="Tap a chip below, speak, or type" className="mt-1 h-9 text-xs" />
                     </div>
                   </div>
 
@@ -422,11 +523,17 @@ export default function ConsultationsPage() {
 
                   <div className="grid sm:grid-cols-2 gap-3">
                     <div>
-                      <Label className="text-xs">Symptoms (Optional)</Label>
+                      <div className="flex items-center justify-between">
+                        <Label className="text-xs">Symptoms (Optional)</Label>
+                        <VoiceMicButton lang={voiceLang} onTranscript={(t) => appendField("symptoms", t)} />
+                      </div>
                       <Textarea rows={2} value={form.symptoms} onChange={(e) => setForm({ ...form, symptoms: e.target.value })} className="mt-1 text-xs" />
                     </div>
                     <div>
-                      <Label className="text-xs">Treatment Plan (Optional)</Label>
+                      <div className="flex items-center justify-between">
+                        <Label className="text-xs">Treatment Plan (Optional)</Label>
+                        <VoiceMicButton lang={voiceLang} onTranscript={(t) => appendField("treatment_plan", t)} />
+                      </div>
                       <Textarea rows={2} value={form.treatment_plan} onChange={(e) => setForm({ ...form, treatment_plan: e.target.value })} className="mt-1 text-xs" />
                     </div>
                   </div>

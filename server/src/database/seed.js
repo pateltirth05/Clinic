@@ -48,9 +48,9 @@ async function seed() {
           "Clinic Bundal",
           "care@clinicbundal.com",
           "+91 80 4567 8900",
-          "42 Indiranagar 100 Feet Road",
-          "Bengaluru",
-          "Karnataka",
+          "SG Highway, Prahlad Nagar",
+          "Ahmedabad",
+          "Gujarat",
         ]
       );
     }
@@ -223,7 +223,7 @@ async function seed() {
       } else {
         const ins = await client.query(
           `INSERT INTO patients (clinic_id, full_name, phone, email, date_of_birth, gender, blood_group, address, city, allergies, medical_history)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,'Bengaluru','Bengaluru',$8,$9)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,'Ahmedabad','Ahmedabad',$8,$9)
            RETURNING id`,
           [
             clinicId,
@@ -304,7 +304,7 @@ async function seed() {
 
     // 7. Suppliers
     const supplierDefs = [
-      ["MedCore Distributors Pvt Ltd", "Ramesh Iyer", "9900112201", "orders@medcore.in", "Peenya Industrial Area, Bengaluru", "29ABCDE1234F1Z5"],
+      ["MedCore Distributors Pvt Ltd", "Ramesh Iyer", "9900112201", "orders@medcore.in", "Naroda GIDC, Ahmedabad", "24ABCDE1234F1Z5"],
       ["Apex Pharma Wholesale", "Sonia Kapur", "9900112202", "supply@apexpharma.in", "Okhla Phase II, New Delhi", "07BCDEF2345G2Z6"],
       ["HealthBridge Lifesciences", "Vikash Rao", "9900112203", "b2b@healthbridge.in", "Andheri East, Mumbai", "27CDEFG3456H3Z7"],
     ];
