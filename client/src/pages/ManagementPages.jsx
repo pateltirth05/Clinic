@@ -1,16 +1,31 @@
 import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
 import { api, getErrorMessage } from "@/lib/api";
+import { useAuth } from "@/context/AuthContext";
 import { formatDateTime, ROLE_LABELS, todayISO } from "@/lib/format";
 import { PageHeader, SectionCard, StatusPill } from "@/components/ui-helpers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 
 export function EmployeesPage() {
+  const { user } = useAuth();
   const queryClient = useQueryClient();
+  const [addOpen, setAddOpen] = useState(false);
+  const [form, setForm] = useState({
+    full_name: "",
+    email: "",
+    phone: "",
+    role: "receptionist",
+    password: "BundalDemo@123",
+    specialization: "General Physician",
+    consultation_fee: 600,
+  });
+
   const { data: staffData } = useQuery({
     queryKey: ["staff"],
     queryFn: async () => (await api.get("/management/staff")).data,
@@ -18,6 +33,19 @@ export function EmployeesPage() {
   const { data: attData } = useQuery({
     queryKey: ["attendance"],
     queryFn: async () => (await api.get("/management/attendance", { params: { date: todayISO() } })).data,
+  });
+
+  const addStaff = useMutation({
+    mutationFn: (payload) => api.post("/management/staff", payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["staff"] });
+      queryClient.invalidateQueries({ queryKey: ["attendance"] });
+      queryClient.invalidateQueries({ queryKey: ["doctors"] });
+      setAddOpen(false);
+      setForm({ full_name: "", email: "", phone: "", role: "receptionist", password: "BundalDemo@123", specialization: "General Physician", consultation_fee: 600 });
+      toast.success("Staff member added successfully");
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
   });
 
   const markAtt = useMutation({
@@ -33,7 +61,17 @@ export function EmployeesPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Employees & Attendance" description="Staff directory, role assignments, and daily attendance tracking" />
+      <PageHeader
+        title="Employees & Attendance"
+        description="Staff directory, role assignments, and daily attendance tracking"
+        actions={
+          user?.role === "admin" && (
+            <Button size="sm" className="bg-teal-700 hover:bg-teal-800 text-white h-9 text-xs" onClick={() => setAddOpen(true)}>
+              <Plus className="mr-1.5 h-3.5 w-3.5" /> Add Staff Member
+            </Button>
+          )
+        }
+      />
       <Tabs defaultValue="directory">
         <TabsList>
           <TabsTrigger value="directory" className="text-xs">Directory ({staff.length})</TabsTrigger>
@@ -96,6 +134,43 @@ export function EmployeesPage() {
           </div>
         </TabsContent>
       </Tabs>
+
+      <Dialog open={addOpen} onOpenChange={setAddOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Add Staff Member</DialogTitle></DialogHeader>
+          <form onSubmit={(e) => { e.preventDefault(); addStaff.mutate(form); }} className="space-y-3">
+            <div><Label className="text-xs">Full Name *</Label><Input required value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className="mt-1 h-9 text-xs" /></div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label className="text-xs">Role *</Label>
+                <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} className="mt-1 h-9 w-full rounded-md border border-slate-200 bg-white px-2.5 text-xs">
+                  <option value="receptionist">Receptionist</option>
+                  <option value="pharmacist">Pharmacist</option>
+                  <option value="doctor">Doctor</option>
+                  <option value="lab_technician">Lab Technician</option>
+                  <option value="accountant">Accountant</option>
+                  <option value="admin">Administrator</option>
+                </select>
+              </div>
+              <div><Label className="text-xs">Mobile *</Label><Input required value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="mt-1 h-9 text-xs" /></div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div><Label className="text-xs">Email (Login ID) *</Label><Input required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="mt-1 h-9 text-xs" /></div>
+              <div><Label className="text-xs">Password *</Label><Input required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="mt-1 h-9 text-xs" /></div>
+            </div>
+            {form.role === "doctor" && (
+              <div className="grid grid-cols-2 gap-3">
+                <div><Label className="text-xs">Specialization</Label><Input value={form.specialization} onChange={(e) => setForm({ ...form, specialization: e.target.value })} className="mt-1 h-9 text-xs" /></div>
+                <div><Label className="text-xs">Fee (₹)</Label><Input type="number" value={form.consultation_fee} onChange={(e) => setForm({ ...form, consultation_fee: e.target.value })} className="mt-1 h-9 text-xs" /></div>
+              </div>
+            )}
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="outline" onClick={() => setAddOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={addStaff.isPending} className="bg-teal-700 hover:bg-teal-800 text-white">Create Staff Account</Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

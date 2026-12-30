@@ -56,6 +56,14 @@ export default function BillingPage() {
   const [expForm, setExpForm] = useState({ category: "Utilities", description: "", amount: "", payment_method: "bank_transfer" });
 
   const canSeeSummary = user?.role === "admin" || user?.role === "accountant";
+  const roleScopeLabel =
+    user?.role === "receptionist"
+      ? "Consultation Billing"
+      : user?.role === "pharmacist"
+      ? "Pharmacy Billing"
+      : user?.role === "lab_technician"
+      ? "Laboratory Billing"
+      : null;
 
   const { data: invData } = useQuery({
     queryKey: ["invoices", typeFilter],
@@ -103,6 +111,11 @@ export default function BillingPage() {
   const summary = summaryData?.summary;
   const expenses = expData?.expenses || [];
 
+  const scopedBilled = invoices.reduce((s, i) => s + Number(i.total_amount || 0), 0);
+  const scopedCollected = invoices.reduce((s, i) => s + Number(i.paid_amount || 0), 0);
+  const scopedBalance = invoices.reduce((s, i) => s + Number(i.balance || 0), 0);
+  const scopedUnpaidCount = invoices.filter((i) => i.balance > 0).length;
+
   const openPay = (inv) => {
     setPayInv(inv);
     setPaySuccess(null);
@@ -112,8 +125,12 @@ export default function BillingPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Billing & Payments"
-        description="Department-separated revenue for consultations, pharmacy, and laboratory — supports partial payments"
+        title={roleScopeLabel || "Billing & Payments"}
+        description={
+          roleScopeLabel
+            ? `Only ${roleScopeLabel.toLowerCase()} invoices are visible and collectible for your role`
+            : "Department-separated revenue for consultations, pharmacy, and laboratory — supports partial payments"
+        }
         actions={
           canSeeSummary && (
             <Button size="sm" variant="outline" className="h-9 text-xs" onClick={() => setExpOpen(true)}>
@@ -123,12 +140,19 @@ export default function BillingPage() {
         }
       />
 
-      {canSeeSummary && summary && (
+      {canSeeSummary && summary ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <KpiCard label="Consultation Collected" value={formatCurrency(summary.consultation.collected)} subtext={`Billed ${formatCurrency(summary.consultation.billed)}`} icon={Stethoscope} accent="teal" />
           <KpiCard label="Pharmacy Collected" value={formatCurrency(summary.pharmacy.collected)} subtext={`Billed ${formatCurrency(summary.pharmacy.billed)}`} icon={Pill} accent="sky" />
           <KpiCard label="Laboratory Collected" value={formatCurrency(summary.lab.collected)} subtext={`Billed ${formatCurrency(summary.lab.billed)}`} icon={FlaskConical} accent="amber" />
           <KpiCard label="Outstanding Balance" value={formatCurrency(summary.totalOutstanding)} subtext={`Net after expenses: ${formatCurrency(summary.netRevenue)}`} icon={Receipt} accent="rose" />
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <KpiCard label="Total Billed" value={formatCurrency(scopedBilled)} subtext={`${invoices.length} invoices`} icon={Receipt} accent="slate" />
+          <KpiCard label="Total Collected" value={formatCurrency(scopedCollected)} subtext="Payments received" icon={CheckCircle2} accent="emerald" />
+          <KpiCard label="Remaining Balance" value={formatCurrency(scopedBalance)} subtext={`${scopedUnpaidCount} pending invoices`} icon={CreditCard} accent="rose" />
+          <KpiCard label="Department" value={roleScopeLabel?.replace(" Billing", "") || "Clinic"} subtext="Role-scoped collections" icon={user?.role === "pharmacist" ? Pill : user?.role === "lab_technician" ? FlaskConical : Stethoscope} accent="teal" />
         </div>
       )}
 
@@ -139,19 +163,21 @@ export default function BillingPage() {
         </TabsList>
 
         <TabsContent value="invoices" className="mt-4 space-y-3">
-          <div className="flex flex-wrap gap-1.5">
-            {["all", "consultation", "pharmacy", "lab"].map((t) => (
-              <button
-                key={t}
-                onClick={() => setTypeFilter(t)}
-                className={`rounded-full px-3 py-1 text-xs font-medium border capitalize ${
-                  typeFilter === t ? "bg-teal-700 text-white border-teal-700" : "bg-white text-slate-600 border-slate-200"
-                }`}
-              >
-                {t === "all" ? "All Departments" : t}
-              </button>
-            ))}
-          </div>
+          {!roleScopeLabel && (
+            <div className="flex flex-wrap gap-1.5">
+              {["all", "consultation", "pharmacy", "lab"].map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setTypeFilter(t)}
+                  className={`rounded-full px-3 py-1 text-xs font-medium border capitalize ${
+                    typeFilter === t ? "bg-teal-700 text-white border-teal-700" : "bg-white text-slate-600 border-slate-200"
+                  }`}
+                >
+                  {t === "all" ? "All Departments" : t}
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
             <table className="w-full text-left text-xs">

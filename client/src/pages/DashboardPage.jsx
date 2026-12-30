@@ -213,6 +213,77 @@ export default function DashboardPage() {
           <KpiCard label="Processing" value={stats.labOrders?.processing || 0} subtext="In progress" icon={Clock} accent="teal" />
           <KpiCard label="Completed Reports" value={stats.labOrders?.completed || 0} subtext="Delivered to doctors" icon={CheckCircle2} accent="emerald" />
         </div>
+      ) : role === "receptionist" ? (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <KpiCard
+              label="Today's Appointments"
+              value={todayAppts.total || 0}
+              subtext={`${todayAppts.upcoming || 0} upcoming · ${todayAppts.checked_in || 0} checked in`}
+              icon={CalendarDays}
+              accent="teal"
+            />
+            <KpiCard
+              label="Waiting in Queue"
+              value={q.waiting || 0}
+              subtext={`${q.called || 0} called · ${q.in_consultation || 0} consulting`}
+              icon={Clock}
+              accent="amber"
+            />
+            <KpiCard
+              label="Completed Today"
+              value={todayAppts.completed || 0}
+              subtext={`${q.skipped || 0} skipped · ${todayAppts.no_show || 0} no-shows`}
+              icon={CheckCircle2}
+              accent="emerald"
+            />
+            <KpiCard
+              label="Registered Patients"
+              value={stats.totalPatients || 0}
+              subtext={`${stats.doctors?.length || 0} active doctors today`}
+              icon={Users}
+              accent="sky"
+            />
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <KpiCard
+              label="Consultation Billed"
+              value={formatCurrency(rev.consultation?.billed)}
+              subtext="Doctor consultation charges"
+              icon={Stethoscope}
+              accent="slate"
+            />
+            <KpiCard
+              label="Consultation Collected"
+              value={formatCurrency(rev.consultation?.collected)}
+              subtext="Paid at reception desk"
+              icon={CheckCircle2}
+              accent="emerald"
+            />
+            <KpiCard
+              label="Consultation Pending"
+              value={formatCurrency(Math.max(0, (rev.consultation?.billed || 0) - (rev.consultation?.collected || 0)))}
+              subtext="Unpaid & partial consult bills"
+              icon={Receipt}
+              accent="rose"
+            />
+            <div className="rounded-lg border border-slate-200 bg-white p-4 flex flex-col justify-between">
+              <div className="text-[12px] font-medium text-slate-500">Quick Reception Actions</div>
+              <div className="mt-3 flex flex-col gap-1.5">
+                <Link to="/app/appointments" className="text-xs font-semibold text-teal-700 hover:underline flex items-center justify-between">
+                  Book Walk-In / Check In <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+                <Link to="/app/queue" className="text-xs font-semibold text-slate-700 hover:underline flex items-center justify-between">
+                  Open Live Queue Board <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+                <Link to="/app/billing" className="text-xs font-semibold text-slate-700 hover:underline flex items-center justify-between">
+                  Collect Consultation Fees <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </div>
+          </div>
+        </>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <KpiCard
@@ -247,7 +318,11 @@ export default function DashboardPage() {
           <KpiCard
             label="Total Patients"
             value={stats.totalPatients || 0}
-            subtext={`${stats.lowStockCount || 0} low stock · ${stats.expiringSoonCount || 0} expiring`}
+            subtext={
+              role === "doctor"
+                ? "Clinic patient registry"
+                : `${stats.lowStockCount || 0} low stock · ${stats.expiringSoonCount || 0} expiring`
+            }
             icon={Users}
             accent="sky"
           />
