@@ -152,7 +152,7 @@ export function EmployeesPage() {
                   <option value="admin">Administrator</option>
                 </select>
               </div>
-              <div><Label className="text-xs">Mobile *</Label><Input required value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="mt-1 h-9 text-xs" /></div>
+              <div><Label className="text-xs">Mobile *</Label><Input required type="tel" inputMode="numeric" maxLength={10} pattern="[0-9]{10}" title="Enter a valid 10-digit mobile number" placeholder="98XXXXXXXX" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value.replace(/\D/g, "").slice(0, 10) })} className="mt-1 h-9 text-xs" /></div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div><Label className="text-xs">Email (Login ID) *</Label><Input required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="mt-1 h-9 text-xs" /></div>

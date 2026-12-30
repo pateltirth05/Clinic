@@ -315,7 +315,7 @@ export default function PurchasesPage() {
             <div><Label className="text-xs">Supplier Name *</Label><Input required value={supForm.name} onChange={(e) => setSupForm({ ...supForm, name: e.target.value })} className="mt-1 h-9 text-xs" /></div>
             <div><Label className="text-xs">Contact Person</Label><Input value={supForm.contact_person} onChange={(e) => setSupForm({ ...supForm, contact_person: e.target.value })} className="mt-1 h-9 text-xs" /></div>
             <div className="grid grid-cols-2 gap-2">
-              <div><Label className="text-xs">Phone</Label><Input value={supForm.phone} onChange={(e) => setSupForm({ ...supForm, phone: e.target.value })} className="mt-1 h-9 text-xs" /></div>
+              <div><Label className="text-xs">Phone</Label><Input type="tel" inputMode="numeric" maxLength={10} pattern="[0-9]{10}" title="Enter a valid 10-digit mobile number" placeholder="98XXXXXXXX" value={supForm.phone} onChange={(e) => setSupForm({ ...supForm, phone: e.target.value.replace(/\D/g, "").slice(0, 10) })} className="mt-1 h-9 text-xs" /></div>
               <div><Label className="text-xs">GST #</Label><Input value={supForm.gst_number} onChange={(e) => setSupForm({ ...supForm, gst_number: e.target.value })} className="mt-1 h-9 text-xs" /></div>
             </div>
             <div><Label className="text-xs">Email</Label><Input type="email" value={supForm.email} onChange={(e) => setSupForm({ ...supForm, email: e.target.value })} className="mt-1 h-9 text-xs" /></div>

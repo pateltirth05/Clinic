@@ -365,7 +365,18 @@ export default function AppointmentsPage() {
               </div>
               <div>
                 <Label className="text-xs">Mobile Number *</Label>
-                <Input required value={newAppt.phone} onChange={(e) => setNewAppt({ ...newAppt, phone: e.target.value })} className="mt-1 h-9 text-xs" />
+                <Input
+                  required
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  pattern="[0-9]{10}"
+                  title="Enter a valid 10-digit mobile number"
+                  placeholder="98XXXXXXXX"
+                  value={newAppt.phone}
+                  onChange={(e) => setNewAppt({ ...newAppt, phone: e.target.value.replace(/\D/g, "").slice(0, 10) })}
+                  className="mt-1 h-9 text-xs"
+                />
               </div>
             </div>
 

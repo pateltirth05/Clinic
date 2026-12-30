@@ -4,6 +4,7 @@ import { AppError, asyncHandler } from "../utils/errors.js";
 import { createTrackingToken, formatTokenLabel, sha256 } from "../utils/helpers.js";
 import { emitEvent } from "../sockets/index.js";
 import { createNotification } from "../utils/notify.js";
+import { nameSchema, phoneSchema } from "../utils/validators.js";
 
 function toMinutes(hhmm) {
   const [h, m] = String(hhmm).slice(0, 5).split(":").map(Number);
@@ -205,13 +206,13 @@ const publicBookingSchema = z.object({
   doctorId: z.string().uuid("Valid doctor is required"),
   startsAt: z.string().min(1, "Start time is required"),
   endsAt: z.string().min(1, "End time is required"),
-  fullName: z.string().min(2, "Full name is required"),
-  phone: z.string().min(8, "Valid mobile number is required"),
-  email: z.string().email().optional().or(z.literal("")),
+  fullName: nameSchema("Full name"),
+  phone: phoneSchema,
+  email: z.string().trim().email("Enter a valid email address").optional().or(z.literal("")),
   dateOfBirth: z.string().optional().or(z.literal("")),
-  age: z.coerce.number().int().min(0).max(125).optional(),
+  age: z.coerce.number().int().min(0, "Age cannot be negative").max(120, "Enter a valid age (0-120)").optional(),
   gender: z.string().optional(),
-  reason: z.string().optional(),
+  reason: z.string().max(500).optional(),
 });
 
 export const createPublicAppointment = asyncHandler(async (req, res) => {

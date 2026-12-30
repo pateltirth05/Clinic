@@ -4,6 +4,7 @@ import { AppError, asyncHandler } from "../utils/errors.js";
 import { nextInvoiceNumber } from "../utils/helpers.js";
 import { logAudit } from "../utils/audit.js";
 import { emitEvent } from "../sockets/index.js";
+import { nameSchema, optionalPhoneSchema } from "../utils/validators.js";
 
 export const listCategories = asyncHandler(async (req, res) => {
   const resCats = await query(
@@ -194,12 +195,12 @@ export const listSuppliers = asyncHandler(async (req, res) => {
 
 export const createSupplier = asyncHandler(async (req, res) => {
   const schema = z.object({
-    name: z.string().min(2),
-    contact_person: z.string().optional().nullable(),
-    phone: z.string().optional().nullable(),
-    email: z.string().email().optional().or(z.literal("")),
+    name: nameSchema("Supplier name"),
+    contact_person: z.string().trim().optional().nullable(),
+    phone: optionalPhoneSchema,
+    email: z.string().trim().email("Enter a valid email address").optional().or(z.literal("")),
     address: z.string().optional().nullable(),
-    gst_number: z.string().optional().nullable(),
+    gst_number: z.string().trim().optional().nullable(),
   });
   const b = schema.parse(req.body);
   const ins = await query(

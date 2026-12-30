@@ -2,18 +2,19 @@ import { z } from "zod";
 import { query } from "../config/db.js";
 import { AppError, asyncHandler } from "../utils/errors.js";
 import { logAudit } from "../utils/audit.js";
+import { nameSchema, optionalPhoneSchema, phoneSchema } from "../utils/validators.js";
 
 const patientSchema = z.object({
-  full_name: z.string().min(2, "Patient name is required"),
-  phone: z.string().min(8, "Valid phone number is required"),
-  email: z.string().email().optional().or(z.literal("")),
+  full_name: nameSchema("Patient name"),
+  phone: phoneSchema,
+  email: z.string().trim().email("Enter a valid email address").optional().or(z.literal("")),
   date_of_birth: z.string().optional().or(z.literal("")),
   gender: z.string().optional(),
   blood_group: z.string().optional(),
   address: z.string().optional(),
   city: z.string().optional(),
   emergency_contact_name: z.string().optional(),
-  emergency_contact_phone: z.string().optional(),
+  emergency_contact_phone: optionalPhoneSchema,
   allergies: z.string().optional(),
   medical_history: z.string().optional(),
   notes: z.string().optional(),

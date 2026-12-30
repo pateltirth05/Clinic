@@ -5,6 +5,7 @@ import { createTrackingToken, formatTokenLabel, todayISO } from "../utils/helper
 import { logAudit } from "../utils/audit.js";
 import { emitEvent } from "../sockets/index.js";
 import { createNotification } from "../utils/notify.js";
+import { nameSchema, phoneSchema } from "../utils/validators.js";
 
 export const listAppointments = asyncHandler(async (req, res) => {
   const { doctorId, date, from, to, status, search } = req.query;
@@ -80,8 +81,8 @@ const createApptSchema = z.object({
   patientId: z.string().uuid().optional(),
   patient: z
     .object({
-      full_name: z.string().min(2),
-      phone: z.string().min(8),
+      full_name: nameSchema("Patient name"),
+      phone: phoneSchema,
       gender: z.string().optional(),
       date_of_birth: z.string().optional(),
     })

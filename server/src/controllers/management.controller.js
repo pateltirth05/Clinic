@@ -4,6 +4,7 @@ import { query } from "../config/db.js";
 import { AppError, asyncHandler } from "../utils/errors.js";
 import { todayISO } from "../utils/helpers.js";
 import { logAudit } from "../utils/audit.js";
+import { nameSchema, phoneSchema } from "../utils/validators.js";
 
 export const listStaff = asyncHandler(async (req, res) => {
   const result = await query(
@@ -20,13 +21,13 @@ export const listStaff = asyncHandler(async (req, res) => {
 
 export const createStaff = asyncHandler(async (req, res) => {
   const schema = z.object({
-    full_name: z.string().min(2),
-    email: z.string().email(),
-    phone: z.string().min(8),
-    password: z.string().min(6),
+    full_name: nameSchema("Full name"),
+    email: z.string().trim().email("Enter a valid email address"),
+    phone: phoneSchema,
+    password: z.string().min(6, "Password must be at least 6 characters"),
     role: z.enum(["admin", "receptionist", "doctor", "pharmacist", "lab_technician", "accountant"]),
-    specialization: z.string().optional(),
-    consultation_fee: z.coerce.number().optional(),
+    specialization: z.string().trim().min(2).optional(),
+    consultation_fee: z.coerce.number().min(0, "Fee cannot be negative").optional(),
   });
   const b = schema.parse(req.body);
   const hash = await bcrypt.hash(b.password, 10);
